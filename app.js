@@ -154,8 +154,7 @@ function splash() {
       ${onboarded ? '' : `<div class="splash-loader"></div>`}
       ${!onboarded && !hasSavedLang ? `<p class="muted" style="margin-top:12px">${esc(t('chooseLang'))}...</p>` : ''}
       ${!onboarded ? `<button class="btn" style="max-width:260px;margin-top:22px" onclick="go('lang')">${esc(t('start'))}</button>` : ''}
-      ${onboarded ? '' : `<button class="btn ghost" style="max-width:260px" onclick="localStorage.setItem('lf_onboarded_skipped','1');go('lang')">🌐 ${esc(t('language'))}</button>` : ''}
-    </div>`;
+      ${onboarded ? '' : `<button class="btn ghost" style="max-width:260px" onclick="localStorage.setItem('lf_onboarded_skipped','1');go('lang')">🌐 ${esc(t('language'))}</button>`}
 }
 
 function langScreen() {
@@ -176,7 +175,7 @@ function roleScreen() {
   const langName = LANGS.find(l => l.code === LANG)?.name || 'English';
   return `<div class="screen">
     <h1>${esc(t('chooseRole'))}</h1>
-    <p class="sub" style="margin-bottom:12px">Selected language: ${esc(langName}}</p>
+    <p class="sub" style="margin-bottom:12px">Selected language: ${esc(langName)}</p>
     <div class="role-grid" style="margin-top:12px">
       <div class="role-card ${S.role === 'user' ? 'on' : ''}" onclick="pickRole('user')">
         <img src="assets/mascot.png" alt="Buyer mascot"/>
@@ -273,7 +272,7 @@ async function logout() {
 function tourScreen() {
   const lang = LANGS.find(l => l.code === LANG) || { name: 'English' };
   const steps = [
-    '${t('home')} par aapke area ki prices aur shops dikhti hain.',
+    `${t('home')} par aapke area ki prices aur shops dikhti hain.`,
     'Search karke kisi bhi cheez ki price compare karein aur typical range dekhein.',
     'Aap bhi price contribute kar sakte hain. Woh pehle "Unverified" badge ke saath dikhega.',
     'Apne roz ke kharche Money tab mein track aur save karein.'
