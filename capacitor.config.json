@@ -1,0 +1,7 @@
+{
+  "appId": "com.locafair.app",
+  "appName": "LocaFair",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}
