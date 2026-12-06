@@ -1,4 +1,39 @@
+// ============================================================
 // LocaFair app logic — Buyer & Seller flows, Reviews, Chat, Coupons, 5-Strike Report, Profile & Mandi
+// ============================================================
+
+// === GLOBAL CONSTANTS (ADDITIONS — previously missing) ===
+const PRICE_MIN_ENTRIES = 5;
+const REPORT_BLOCK_LIMIT = 5;
+const REPORT_REASONS = [
+  'Fake / Wrong Price',
+  'Vulgarity / Abusive Language',
+  '18+ / Objectional Content',
+  'Duplicate / Spam / Manipulated Report',
+  'Shop Closed / Wrong Location'
+];
+const CATEGORIES = [
+  {id:'grocery',en:'Grocery',hi:'राशन'},
+  {id:'food',en:'Food',hi:'खाना'},
+  {id:'transport',en:'Transport',hi:'परिवहن'},
+  {id:'services',en:'Services',hi:'सेवाएँ'},
+  {id:'clothing',en:'Clothing',hi:'कपड़े'},
+  {id:'furniture',en:'Furniture',hi:'फ़र्नीचर'}
+];
+const EXPENSE_CATS = [
+  {id:'food',en:'Food',hi:'खाना'},{id:'travel',en:'Travel',hi:'यात्रा'},
+  {id:'shopping',en:'Shopping',hi:'खरीदारी'},{id:'services',en:'Services',hi:'सेवाएँ'},{id:'other',en:'Other',hi:'अन्य'}
+];
+const TAG_LIST = ['Transportation','Furniture','Clothing','Grocery','Food','Services','Electronics','Medical','Education','Other'];
+const UNITS_TRANSPORT = ['Auto Rickshaw','E-Rickshaw','City Bus','Metro','Cab / Taxi','Bike Taxi','Shared Van'];
+const SERVICE_UNITS = ['per visit','per hour','per item','per km','per day','per session'];
+const CURRENCIES = [
+  {code:'INR',sym:'₹',name:'INR (₹)'},{code:'USD',sym:'$',name:'USD ($)'},
+  {code:'EUR',sym:'€',name:'EUR (€)'},{code:'GBP',sym:'£',name:'GBP (£)'},
+  {code:'AED',sym:'د.إ',name:'AED'},{code:'JPY',sym:'¥',name:'JPY (¥)'}
+];
+
+// === ORIGINAL S OBJECT & CONSTANTS ===
 const S = {
   screen: 'splash',
   prevScreen: 'main',
@@ -31,110 +66,18 @@ const SHOP_MESSAGES = [];
 const PROMOTIONS = [];
 const REPORTS = [];
 
+const SELLERS = [];
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = s => encodeURIComponent(String(s == null ? '' : s));
 const dec = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 const todayISO = () => new Date().toISOString().slice(0, 10);
 
-function go(s) {
-  if (S.screen !== s) S.prevScreen = S.screen;
-  S.screen = s;
-  render();
-  window.scrollTo(0, 0);
-}
+// ============================================================
+// ONBOARDING & AUTH
+// ============================================================
 
-window.lfBack = function () {
-  if (['shop', 'report', 'loc', 'settings'].includes(S.screen)) {
-    go('main');
-    return true;
-  }
-  if (['login', 'signup'].includes(S.screen)) {
-    go(S.prevScreen === 'role' ? 'role' : 'main');
-    return true;
-  }
-  return false;
-};
-
-function toast(msg) {
-  const d = document.createElement('div');
-  d.className = 'toast';
-  d.textContent = msg;
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), 2600);
-}
-
-// Range sirf tab jab PRICE_MIN_ENTRIES (5) ya zyada entries hon. Top/bottom 10% outliers hata kar.
-function rangeFor(list) {
-  if (list.length < PRICE_MIN_ENTRIES) return { ok: false, count: list.length };
-  const xs = list.map(p => p.price).sort((a, b) => a - b);
-  const cut = Math.floor(xs.length * 0.1);
-  const core = xs.slice(cut, xs.length - cut);
-  return { ok: true, lo: core[0], hi: core[core.length - 1], count: xs.length };
-}
-
-function reportStatsFor(type, id) {
-  const matching = REPORTS.filter(r => r.targetType === type && r.targetId === id);
-  return { count: matching.length, blocked: matching.length >= REPORT_BLOCK_LIMIT };
-}
-
-function allShops() {
-  const merged = [];
-  const seen = new Set();
-  for (const s of USER_SHOPS.concat(SELLERS)) {
-    if (!seen.has(s.id)) {
-      seen.add(s.id);
-      const st = reportStatsFor('shop', s.id);
-      const rc = Math.max(s.reportCount || 0, st.count);
-      merged.push({ ...s, reportCount: rc, isBlocked: !!s.isBlocked || rc >= REPORT_BLOCK_LIMIT });
-    }
-  }
-  return merged;
-}
-
-function allEntries() {
-  const blockedShopIds = new Set(allShops().filter(s => s.isBlocked).map(s => s.id));
-  const list = PRODUCTS.concat(CONTRIBUTIONS).concat(S.cat === 'mandi' ? S.mandiItems : []);
-  return list.filter(p => {
-    if (p.isBlocked) return false;
-    if (p.shopId && blockedShopIds.has(p.shopId)) return false;
-    return !reportStatsFor('entry', p.id).blocked;
-  });
-}
-
-function allCoupons() {
-  return USER_COUPONS.concat(DEMO_COUPONS);
-}
-
-function allReviews(shopId) {
-  return USER_REVIEWS.concat(DEMO_REVIEWS).filter(r => r.shopId === shopId);
-}
-
-function allPromos() {
-  return PROMOTIONS.concat(DEMO_PROMOS);
-}
-
-function myShop() {
-  const uid = S.user && S.user.id;
-  return USER_SHOPS.find(s => !uid || s.ownerId === uid) || USER_SHOPS[0] || null;
-}
-
-function inScope(p) {
-  if (S.scope === 'nb') return (p.nb || '').toLowerCase() === (S.loc.nb || '').toLowerCase();
-  if (S.scope === 'city') return (p.city || '').toLowerCase() === (S.loc.city || '').toLowerCase();
-  if (S.scope === 'state') return (p.state || '').toLowerCase() === (S.loc.state || '').toLowerCase();
-  return true;
-}
-
-function requireLogin(next) {
-  if (!DB.online()) { next(); return; }
-  DB.getSession().then(s => {
-    if (s) next();
-    else { toast('Save karne ke liye login karein'); S.tab = 'me'; go('login'); }
-  });
-}
-
-// --- Onboarding & Auth ---
 function splash() {
   // Only skip onboarded if user explicitly skipped before
   const onboarded = localStorage.getItem('lf_onboarded') === '1';
@@ -155,6 +98,7 @@ function splash() {
       ${!onboarded && !hasSavedLang ? `<p class="muted" style="margin-top:12px">${esc(t('chooseLang'))}...</p>` : ''}
       ${!onboarded ? `<button class="btn" style="max-width:260px;margin-top:22px" onclick="go('lang')">${esc(t('start'))}</button>` : ''}
       ${onboarded ? '' : `<button class="btn ghost" style="max-width:260px" onclick="localStorage.setItem('lf_onboarded_skipped','1');go('lang')">🌐 ${esc(t('language'))}</button>`}
+</div>`;
 }
 
 function langScreen() {
@@ -269,6 +213,10 @@ async function logout() {
   go('main');
 }
 
+// ============================================================
+// TOUR & ONBOARDING
+// ============================================================
+
 function tourScreen() {
   const lang = LANGS.find(l => l.code === LANG) || { name: 'English' };
   const steps = [
@@ -290,7 +238,10 @@ function tourNext() { if (S.tourStep < 3) { S.tourStep++; render(); } else finis
 function pickRole(r) { S.role = r; render(); }
 function setLang(c) { LANG = c; localStorage.setItem('lf_lang', c); render(); }
 
-// --- Topbar & Location ---
+// ============================================================
+// TOPTAR & LOCATION
+// ============================================================
+
 function topbar() {
   return `<div class="topbar">
     <div class="row" style="gap:10px;cursor:pointer" onclick="go('loc')">
@@ -350,7 +301,10 @@ function detectGPS() {
   }, err => toast('GPS permission denied: ' + err.message), { timeout: 8000 });
 }
 
-// --- Home & Search ---
+// ============================================================
+// HOME & SEARCH
+// ============================================================
+
 function homeScreen() {
   const catList = [{ id: 'all', en: 'All', hi: 'सभी' }].concat(CATEGORIES).concat([{ id: 'mandi', en: 'Mandi (Agmarknet)', hi: 'मंडी भाव' }]);
   const cats = catList.map(c => `<span class="chip ${S.cat === c.id ? 'on' : ''}" onclick="pickCat('${c.id}')">${esc(c[LANG] || c.en)}</span>`).join('');
@@ -449,7 +403,10 @@ function listProducts() {
   }).join('');
 }
 
-// --- Shop Detail, Coupons, Reviews, Buyer-Seller Chat & 5-Strike Report ---
+// ============================================================
+// SHOP DETAIL, COUPONS, REVIEWS, CHAT & 5-STRIKE REPORT
+// ============================================================
+
 function openShop(shopId, fallbackName) {
   S.activeShopId = shopId;
   S.activeShopName = fallbackName || 'Shop';
@@ -461,7 +418,7 @@ function findActiveShop() {
   let sh = shops.find(s => s.id === S.activeShopId);
   if (!sh && String(S.activeShopId).startsWith('name:')) {
     const nm = String(S.activeShopId).slice(5);
-    sh = shops.find(s => s.biz === nm) || { id: S.activeShopId, biz: nm, type: 'Local Shop', address: '', city: S.loc.city, state: S.loc.state, nb: S.loc.nb, tags: [], demo: true, reportCount: reportStatsFor('shop', S.activeShopId).count };
+    sh = shops.find(s => s.biz === nm) || { id: S.activeShopId, biz: nm, type: 'Local Shop', address: '', city: S.loc.city, state: S.loc.state, nb: '', tags: [], demo: true, reportCount: reportStatsFor('shop', S.activeShopId).count };
   }
   return sh || { id: S.activeShopId, biz: S.activeShopName, type: 'Shop', city: S.loc.city, state: S.loc.state, nb: '', tags: [], demo: true, reportCount: 0 };
 }
@@ -516,11 +473,10 @@ function shopScreen() {
     </div>
 
     <h2>💬 Buyer–Seller ${esc(t('chat'))}</h2>
-    <div class="card">
-      <div class="chat-box">${msgs.length ? msgs.map(m => `<div class="chat-msg ${m.senderRole === 'seller' ? 'seller' : ''}">
-        <div class="row"><b>${esc(m.senderName)} (${esc(m.senderRole)})</b><span class="muted">${esc(m.time || '')}</span></div>
-        <div>${esc(m.text)}</div>
-      </div>`).join('') : `<div class="muted">Shop owner se stock ya price poochne ke liye message bhejein.</div>`}</div>
+    <div class="chat-box">${msgs.length ? msgs.map(m => `<div class="chat-msg ${m.senderRole === 'seller' ? 'seller' : ''}">
+      <div class="row"><b>${esc(m.senderName)} (${esc(m.senderRole)})</b><span class="muted">${esc(m.time || '')}</span></div>
+      <div>${esc(m.text)}</div>
+    </div>`).join('') : `<div class="muted">Shop owner se stock ya price poochne ke liye message bhejein.</div>`}</div>
       <div class="row">
         <input id="chat_in" style="margin-bottom:0" placeholder="Message likhein..."/>
         <button class="btn sm" onclick="requireLogin(()=>sendShopMsg('${esc(sh.id)}'))">Send</button>
@@ -585,7 +541,10 @@ function submitReport() {
   go('main');
 }
 
-// --- Contribution Form ---
+// ============================================================
+// CONTRIBUTION FORM
+// ============================================================
+
 function addScreen() {
   return `${topbar()}<div class="screen" style="padding-top:12px">
     <h1>${esc(t('add'))}</h1>
@@ -663,7 +622,10 @@ async function submitContribution() {
   render();
 }
 
-// --- Money / Expenses ---
+// ============================================================
+// MONEY / EXPENSES
+// ============================================================
+
 function expenseScreen() {
   const total = EXPENSES.reduce((s, e) => s + Number(e.amount), 0);
   const byCat = EXPENSE_CATS.map(c => ({ c, sum: EXPENSES.filter(e => e.cat === c.id).reduce((s, e) => s + Number(e.amount), 0) }));
@@ -706,7 +668,10 @@ async function delExpense(id) {
   render();
 }
 
-// --- Seller Shop, Tags, Products, Coupons & Promotions ---
+// ============================================================
+// SELLER SHOP, TAGS, PRODUCTS, COUPONS & PROMOTIONS
+// ============================================================
+
 function sellerShopScreen() {
   const sh = myShop();
   const activeTags = sh ? (sh.tags || []) : S.sellerTags;
@@ -884,7 +849,10 @@ async function createDemoPromo(shopId) {
   render();
 }
 
-// --- Settings & Profile Edit ---
+// ============================================================
+// SETTINGS & PROFILE EDIT
+// ============================================================
+
 function settingsScreen() {
   const u = S.user || {};
   return `${topbar()}<div class="screen">
@@ -922,7 +890,10 @@ async function saveProfileEdit() {
   render();
 }
 
-// --- Navigation & Boot ---
+// ============================================================
+// NAVIGATION & BOOT
+// ============================================================
+
 function nav() {
   const tabs = [['home', '🏠', t('home')], ['search', '🔍', t('search')], ['add', '➕', t('add')]];
   if (S.role === 'seller') {
